@@ -54,3 +54,6 @@ xcuserdata/
 DerivedData/
 *.xcresult
 .DS_Store
+
+# Environment / secrets
+.env
