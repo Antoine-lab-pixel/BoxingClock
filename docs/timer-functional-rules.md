@@ -1,8 +1,9 @@
 # Règles fonctionnelles du timer
 
 Ce document fixe les décisions retenues pour la branche `feat/timer-functional-rules`.
-Il décrit le comportement cible. L’implémentation de l’arrière-plan est écrite,
-mais sa validation complète sur appareil reste à effectuer.
+Il décrit le comportement cible, implémenté et validé sur appareil (Android sur
+téléphone physique, iOS via build Xcode sur iPhone) ; les tests unitaires du
+moteur couvrent les deux plateformes.
 
 ## Durées et phases
 

@@ -21,7 +21,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.antoinelabpixel.boxingclock.ExactAlarmPermission
 import com.antoinelabpixel.boxingclock.R
 import com.antoinelabpixel.boxingclock.model.TimerSettings
 
@@ -162,29 +161,6 @@ fun SettingsScreen(
                 )
             }
             HorizontalDivider()
-
-            if (!ExactAlarmPermission.canScheduleExactAlarms(context)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.exact_alarm_title), fontWeight = FontWeight.Bold)
-                        Text(
-                            text = stringResource(R.string.exact_alarm_description),
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Button(onClick = { ExactAlarmPermission.openSystemSettings(context) }) {
-                        Text(stringResource(R.string.exact_alarm_action))
-                    }
-                }
-                HorizontalDivider()
-            }
 
             // Bell toggle
             Row(

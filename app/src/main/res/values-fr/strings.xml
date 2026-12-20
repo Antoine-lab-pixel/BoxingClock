@@ -2,9 +2,6 @@
     <string name="app_name">BoxingClock</string>
     <string name="work_duration_min_error">Le travail doit durer au moins 1 seconde</string>
     <string name="volume_description">Volume</string>
-    <string name="exact_alarm_title">Alertes précises en arrière-plan</string>
-    <string name="exact_alarm_description">Autoriser les alarmes exactes pour limiter les retards sous Doze</string>
-    <string name="exact_alarm_action">Autoriser</string>
     <string name="notification_channel_name">Minuteur de boxe</string>
     <string name="notification_channel_description">Session de boxe en cours</string>
     <string name="notification_ready">Prêt</string>

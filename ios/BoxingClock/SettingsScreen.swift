@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// Port of `SettingsScreen.kt` — preset selector, duration rows, alarm volume
 /// slider, sound toggles. Uses system colors so dark mode comes for free.
@@ -59,8 +58,6 @@ struct SettingsScreen: View {
                     toggleRow(title: "Clapper", subtitle: "10s left in round at the end of the sound", keyPath: \.clapperEnabled)
                     divider
                     toggleRow(title: "30s reminder", subtitle: "Sound when 30s of work time remain", keyPath: \.thirtySecondsEnabled)
-                    divider
-                    backgroundInfo
                 }
             }
         }
@@ -69,22 +66,6 @@ struct SettingsScreen: View {
         .navigationDestination(item: $editKey) { key in
             SettingEditScreen(settingKey: key, viewModel: viewModel)
         }
-    }
-
-    private var backgroundInfo: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Alertes en arrière-plan")
-                .font(.system(size: 20, weight: .bold))
-            Text("Sur iPhone, jusqu’à 64 alertes sont programmées. La liste est rechargée à l’ouverture ; les alertes au-delà de cette fenêtre ne sont pas garanties pendant une longue absence, notamment en rounds infinis.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            if let url = URL(string: UIApplication.openSettingsURLString) {
-                Link("Ouvrir les réglages de notifications", destination: url)
-                    .font(.footnote)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 20)
     }
 
     // MARK: - Preset selector

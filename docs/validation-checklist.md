@@ -1,5 +1,10 @@
 # Checklist de validation
 
+**Statut (décembre 2026) : lot `feat/timer-functional-rules` validé sur Android
+téléphone physique et iOS via build Xcode sur iPhone** — règles fonctionnelles,
+sons, mute/pause et UI paysage. Les cases ci-dessous restent la référence pour
+une vérification exhaustive à chaque release.
+
 ## Commandes automatisées
 
 ```bash
