@@ -70,9 +70,10 @@ fun MainScreen(
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    // Landscape: shift the centering point below the compact
-                    // top zone (hourglass bar + single-line round header).
-                    .padding(top = if (isLandscape) 96.dp else 0.dp),
+                    // Landscape: shift the centering point below the top zone
+                    // (hourglass bar + top bar strip) — parity with the iOS
+                    // landscapeTopBarInset (140).
+                    .padding(top = if (isLandscape) 140.dp else 0.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (!isLandscape) {
@@ -239,7 +240,7 @@ fun MainScreen(
                 // at the physical top edge (20 dp) so it sits above the
                 // gear/mute row.
                 .padding(top = if (isLandscape && !isInitialState) 20.dp else 0.dp)
-                .padding(horizontal = 16.dp, vertical = if (isLandscape && !isInitialState) 8.dp else 12.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
                 .align(Alignment.TopCenter)
         ) {
             Row(
@@ -254,36 +255,7 @@ fun MainScreen(
                         SessionInfoRow(label = "WORK", value = formatDuration(workTime))
                         SessionInfoRow(label = "REST", value = formatDuration(restTime))
                     }
-                } else if (isLandscape) {
-                    // Landscape: compact single-line round header. The top
-                    // zone must stay small to leave the viewport to the
-                    // countdown digits (halved vs the portrait header).
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "ROUND",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.sp,
-                            color = Color.Black.copy(alpha = 0.55f)
-                        )
-                        val roundText = if (totalRounds > 0)
-                            "${timerState.currentRound} / $totalRounds"
-                        else
-                            "${timerState.currentRound}"
-                        Text(
-                            text = roundText,
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = (-0.5).sp,
-                            color = Color.Black,
-                            lineHeight = 29.sp
-                        )
-                    }
                 } else {
-                    // Portrait: stacked large round header.
                     Column {
                         Text(
                             text = "ROUND",
@@ -336,9 +308,9 @@ fun MainScreen(
                 }
                 Text(
                     text = phaseLabel,
-                    fontSize = 16.sp,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 6.sp,
+                    letterSpacing = 10.sp,
                     color = Color.Black.copy(alpha = 0.45f),
                     modifier = Modifier.align(Alignment.Center)
                 )
