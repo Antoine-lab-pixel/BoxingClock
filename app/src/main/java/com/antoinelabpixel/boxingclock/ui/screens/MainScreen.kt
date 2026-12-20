@@ -462,13 +462,14 @@ fun TimerDisplay(
     when {
         timeInSeconds < 60 && isLandscape -> {
             // Landscape sub-60 s: single large number, sized from the real
-            // viewport. Larger than the safe box (parity with the oversized
-            // iOS 467 pt digit): the glyph stays centered and fully visible
-            // while the line box overflows into the empty side margins.
+            // viewport. The line box (heightFraction × lineHeightFraction)
+            // must stay within the available height: the glyph grows with
+            // the font size while the tightened line height keeps the whole
+            // digit on screen.
             LandscapeTimerText(
                 text = timeInSeconds.toString(),
-                heightFraction = 1.25f,
-                lineHeightFraction = 0.951f,
+                heightFraction = 1.12f,
+                lineHeightFraction = 0.88f,
                 letterSpacingFraction = -0.031f,
                 widthPerFontSize = 1.4f
             )
@@ -487,7 +488,7 @@ fun TimerDisplay(
         isLandscape -> {
             // Landscape with minutes remaining: single-line MM:SS, sized
             // from the real viewport (iOS parity: 256 pt on a ~411 pt
-            // landscape viewport).
+            // landscape viewport). Line box 0.91× the available height.
             LandscapeTimerText(
                 text = String.format("%02d:%02d", minutes, seconds),
                 heightFraction = 0.94f,
