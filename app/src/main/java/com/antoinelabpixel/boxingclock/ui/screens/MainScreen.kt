@@ -19,6 +19,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.antoinelabpixel.boxingclock.model.Phase
@@ -426,9 +427,10 @@ fun StartOverlay(
 private fun LandscapeTimerText(
     text: String,
     heightFraction: Float,
-    lineHeightFraction: Float,
     letterSpacingFraction: Float,
-    widthPerFontSize: Float
+    widthPerFontSize: Float,
+    lineHeightFraction: Float? = null,
+    offsetFraction: Float = 0f
 ) {
     BoxWithConstraints(contentAlignment = Alignment.Center) {
         val density = LocalDensity.current
@@ -441,7 +443,10 @@ private fun LandscapeTimerText(
             fontWeight = FontWeight.Black,
             letterSpacing = with(density) { (fontSize * letterSpacingFraction).toSp() },
             color = Color.Black,
-            lineHeight = with(density) { (fontSize * lineHeightFraction).toSp() }
+            lineHeight = lineHeightFraction?.let {
+                with(density) { (fontSize * it).toSp() }
+            } ?: TextUnit.Unspecified,
+            modifier = Modifier.offset(y = maxHeight * offsetFraction)
         )
     }
 }
@@ -461,17 +466,18 @@ fun TimerDisplay(
 
     when {
         timeInSeconds < 60 && isLandscape -> {
-            // Landscape sub-60 s: single large number, sized from the real
-            // viewport. The line box (heightFraction × lineHeightFraction)
-            // must stay within the available height: the glyph grows with
-            // the font size while the tightened line height keeps the whole
-            // digit on screen.
+            // Landscape sub-60 s: single large number sized from the real
+            // viewport. The glyph bottom sits at the font ascent (~0.93 em)
+            // from the line-box top, so the font may exceed the available
+            // height only if the line box is shifted up to compensate: the
+            // 1.15x size with a -0.08x offset keeps the digit fully visible
+            // and centered in the free zone.
             LandscapeTimerText(
                 text = timeInSeconds.toString(),
-                heightFraction = 1.12f,
-                lineHeightFraction = 0.88f,
+                heightFraction = 1.15f,
                 letterSpacingFraction = -0.031f,
-                widthPerFontSize = 1.4f
+                widthPerFontSize = 1.4f,
+                offsetFraction = -0.08f
             )
         }
         timeInSeconds < 60 -> {
@@ -492,9 +498,9 @@ fun TimerDisplay(
             LandscapeTimerText(
                 text = String.format("%02d:%02d", minutes, seconds),
                 heightFraction = 0.94f,
-                lineHeightFraction = 0.965f,
                 letterSpacingFraction = -0.020f,
-                widthPerFontSize = 3.1f
+                widthPerFontSize = 3.1f,
+                lineHeightFraction = 0.965f
             )
         }
         else -> {
