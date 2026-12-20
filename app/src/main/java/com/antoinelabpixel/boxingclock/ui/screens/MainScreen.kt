@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -417,6 +418,31 @@ fun StartOverlay(
     }
 }
 
+/// Landscape timer text sized from the actual viewport height. The size is
+/// computed in dp (converted to sp, so the rendered size is immune to the
+/// system font scale) from the constraints left below the 140 dp landscape
+/// top zone, so the digits always fit on any device height or aspect ratio.
+@Composable
+private fun LandscapeTimerText(
+    text: String,
+    heightFraction: Float,
+    lineHeightFraction: Float,
+    letterSpacingFraction: Float
+) {
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val density = LocalDensity.current
+        val fontSize = (maxHeight * heightFraction).coerceAtLeast(96.dp)
+        Text(
+            text = text,
+            fontSize = with(density) { fontSize.toSp() },
+            fontWeight = FontWeight.Black,
+            letterSpacing = with(density) { (fontSize * letterSpacingFraction).toSp() },
+            color = Color.Black,
+            lineHeight = with(density) { (fontSize * lineHeightFraction).toSp() }
+        )
+    }
+}
+
 /// Port of `TimerDisplay` — the display modes and their typography. The
 /// sub-60 s mode triggers on the remaining time (< 60 s), whatever the
 /// phase's total length: the last minute of a long phase (Work, long rest…)
@@ -432,14 +458,13 @@ fun TimerDisplay(
 
     when {
         timeInSeconds < 60 && isLandscape -> {
-            // Landscape sub-60 s: single large number
-            Text(
+            // Landscape sub-60 s: single large number, sized from the real
+            // viewport so it always fits below the 140 dp top zone.
+            LandscapeTimerText(
                 text = timeInSeconds.toString(),
-                fontSize = 389.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = (-12).sp,
-                color = Color.Black,
-                lineHeight = 370.sp
+                heightFraction = 0.98f,
+                lineHeightFraction = 0.951f,
+                letterSpacingFraction = -0.031f
             )
         }
         timeInSeconds < 60 -> {
@@ -454,14 +479,13 @@ fun TimerDisplay(
             )
         }
         isLandscape -> {
-            // Landscape with minutes remaining: single-line MM:SS
-            Text(
+            // Landscape with minutes remaining: single-line MM:SS, sized
+            // from the real viewport so it always fits.
+            LandscapeTimerText(
                 text = String.format("%02d:%02d", minutes, seconds),
-                fontSize = 256.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = (-5).sp,
-                color = Color.Black,
-                lineHeight = 247.sp
+                heightFraction = 0.64f,
+                lineHeightFraction = 0.965f,
+                letterSpacingFraction = -0.020f
             )
         }
         else -> {
