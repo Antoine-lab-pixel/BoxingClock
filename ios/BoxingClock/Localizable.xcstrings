@@ -1,71 +1,159 @@
 {
-  "info" : {
-    "pluralRules" : {},
-    "version" : 1
-  },
+  "sourceLanguage" : "en",
   "strings" : {
     "Work must be at least 1 second" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Work must be at least 1 second" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Le travail doit durer au moins 1 seconde" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Work must be at least 1 second"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le travail doit durer au moins 1 seconde"
+          }
+        }
       }
     },
     "Alertes en arrière-plan" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Background alerts" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Alertes en arrière-plan" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Background alerts"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertes en arrière-plan"
+          }
+        }
       }
     },
     "Sur iPhone, jusqu’à 64 alertes sont programmées. La liste est rechargée à l’ouverture ; les alertes au-delà de cette fenêtre ne sont pas garanties pendant une longue absence, notamment en rounds infinis." : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "On iPhone, up to 64 alerts are scheduled. The list is refreshed when the app opens; alerts beyond this window are not guaranteed during a long absence, especially with unlimited rounds." } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Sur iPhone, jusqu’à 64 alertes sont programmées. La liste est rechargée à l’ouverture ; les alertes au-delà de cette fenêtre ne sont pas garanties pendant une longue absence, notamment en rounds infinis." } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On iPhone, up to 64 alerts are scheduled. The list is refreshed when the app opens; alerts beyond this window are not guaranteed during a long absence, especially with unlimited rounds."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur iPhone, jusqu’à 64 alertes sont programmées. La liste est rechargée à l’ouverture ; les alertes au-delà de cette fenêtre ne sont pas garanties pendant une longue absence, notamment en rounds infinis."
+          }
+        }
       }
     },
     "Ouvrir les réglages de notifications" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open notification settings" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ouvrir les réglages de notifications" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open notification settings"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les réglages de notifications"
+          }
+        }
       }
     },
     "notification.start" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Round start" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Début du round" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Round start"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Début du round"
+          }
+        }
       }
     },
     "notification.end" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Round end" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Fin du round" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Round end"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin du round"
+          }
+        }
       }
     },
     "notification.clapper" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "10 seconds" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "10 secondes" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 seconds"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 secondes"
+          }
+        }
       }
     },
     "notification.thirty" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "30 seconds" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "30 secondes" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 seconds"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 secondes"
+          }
+        }
       }
     },
     "notification.endSession" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Session complete" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Session terminée" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session complete"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session terminée"
+          }
+        }
       }
     }
-  }
+  },
+  "version" : "1.0"
 }
