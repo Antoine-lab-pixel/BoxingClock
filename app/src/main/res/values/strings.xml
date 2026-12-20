@@ -1,3 +1,17 @@
 <resources>
     <string name="app_name">BoxingClock</string>
+    <string name="work_duration_min_error">Work must be at least 1 second</string>
+    <string name="volume_description">Volume</string>
+    <string name="exact_alarm_title">Precise background alerts</string>
+    <string name="exact_alarm_description">Allow exact alarms to reduce Doze delays</string>
+    <string name="exact_alarm_action">Allow</string>
+    <string name="notification_channel_name">Boxing timer</string>
+    <string name="notification_channel_description">Active boxing session</string>
+    <string name="notification_ready">Ready</string>
+    <string name="notification_paused">Paused · %1$s</string>
+    <string name="notification_pause">Pause</string>
+    <string name="notification_resume">Resume</string>
+    <string name="notification_reset">Reset</string>
+    <string name="notification_mute">Mute</string>
+    <string name="notification_unmute">Enable sound</string>
 </resources>

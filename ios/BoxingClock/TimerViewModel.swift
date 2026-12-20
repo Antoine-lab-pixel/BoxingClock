@@ -1,17 +1,8 @@
 import Foundation
 import Observation
 
-/// Port of the Android `TimerViewModel` (StateFlow → @Observable).
-///
-/// Main-thread confined, like its Android counterpart whose `viewModelScope`
-/// runs on `Dispatchers.Main`: all mutations happen from SwiftUI actions and
-/// from a `Timer` scheduled on the main run loop.
-///
-/// The countdown is anchored on the wall clock instead of a `sleep(1)` loop:
-/// `phaseEndDate` is set once when a phase starts (or the timer resumes) and
-/// every tick recomputes the remaining seconds from `Date()`. A late timer
-/// fire therefore never accumulates drift — the Android `delay(1000)` version
-/// loses a few milliseconds per tick, which adds up over a long session.
+/// Main-thread confined SwiftUI wrapper around the pure monotonic `TimerEngine`.
+/// The engine owns phase/deadline rules; this class owns observation and audio.
 @Observable
 final class TimerViewModel {
 
@@ -40,91 +31,154 @@ final class TimerViewModel {
 
     private let soundPlayer: SoundPlaying
     private let presetStore: PresetStoring
+    private let alertScheduler: TimerAlertScheduling
+    private let sessionPersistence: TimerSessionPersistence?
+    private let engine: TimerEngine
+    private var lastPersistenceAt: Int64?
+    private var alertRefreshTask: Task<Void, Never>?
 
     // MARK: - Tick engine
 
     private var tickTimer: Timer?
-    /// Wall-clock instant the current phase must end. `nil` while paused.
-    private var phaseEndDate: Date?
-    private var clapperPlayed = false
-    private var thirtySecondsPlayed = false
 
     // MARK: - Init
 
     init(soundPlayer: SoundPlaying = NullSoundPlayer(),
-         presetStore: PresetStoring = InMemoryPresetStore()) {
+         presetStore: PresetStoring = InMemoryPresetStore(),
+         alertScheduler: TimerAlertScheduling = NullAlertScheduler(),
+         sessionPersistence: TimerSessionPersistence? = nil) {
         self.soundPlayer = soundPlayer
         self.presetStore = presetStore
+        self.alertScheduler = alertScheduler
+        self.sessionPersistence = sessionPersistence
+        self.engine = TimerEngine(settings: TimerSettings())
 
-        let presets = presetStore.loadPresets()
-        let selected = presetStore.loadSelectedPreset()
+        let loadedPresets = presetStore.loadPresets().map { $0.sanitized() }
+        let presets = loadedPresets.count == 3
+            ? loadedPresets
+            : Array(repeating: TimerSettings(), count: 3)
+        let selected = min(max(presetStore.loadSelectedPreset(), 0), presets.count - 1)
         allPresets = presets
         selectedPreset = selected
         settings = presets[selected]
         alarmVolume = presetStore.loadAlarmVolume()
         soundPlayer.volume = alarmVolume
-        resetTimer()
+
+        let restored = sessionPersistence?.load(nowMillis: nowMillis())
+        if let restored, restored.snapshot.state.isRunning || restored.snapshot.state.hasStarted {
+            engine.restore(restored.snapshot)
+            selectedPreset = min(max(restored.selectedPreset, 0), presets.count - 1)
+            isMuted = restored.isMuted
+            settings = engine.current.settings
+            timerState = engine.current.state
+            if engine.state.isRunning {
+                applyResult(engine.tick(nowMillis: nowMillis()))
+                if engine.state.isRunning { startTicking() }
+            } else {
+                refreshBackgroundAlerts()
+            }
+        } else {
+            resetEngine(presets[selected])
+        }
     }
 
     // MARK: - Presets
 
     func selectPreset(_ index: Int) {
+        guard allPresets.indices.contains(index) else { return }
         selectedPreset = index
-        settings = allPresets[index]
         presetStore.saveSelectedPreset(index)
-        resetTimer()
+        resetEngine(allPresets[index])
     }
 
     func updateSettings(_ newSettings: TimerSettings) {
         let index = selectedPreset
-        settings = newSettings
-        allPresets[index] = newSettings
-        presetStore.savePreset(newSettings, at: index)
-        resetTimer()
+        guard allPresets.indices.contains(index) else { return }
+        let sanitized = newSettings.sanitized()
+        allPresets[index] = sanitized
+        presetStore.savePreset(sanitized, at: index)
+        resetEngine(sanitized)
     }
 
     // MARK: - Mute
 
     func toggleMute() {
         isMuted.toggle()
+        if isMuted {
+            soundPlayer.stopAll()
+        }
+        sessionPersistence?.save(
+            snapshot: engine.current,
+            selectedPreset: selectedPreset,
+            isMuted: isMuted,
+            nowMillis: nowMillis()
+        )
+        refreshBackgroundAlerts()
     }
 
     // MARK: - Timer control
 
     func startTimer() {
-        guard !timerState.isRunning else { return }
-
-        timerState.isRunning = true
-        timerState.hasStarted = true
-        // Re-anchor the phase end from the frozen integer remaining value.
-        phaseEndDate = Date().addingTimeInterval(TimeInterval(timerState.timeRemaining))
-        startTicking()
+        guard !engine.state.isRunning else { return }
+        applyResult(engine.start(nowMillis: nowMillis()))
+        if engine.state.isRunning {
+            startTicking()
+        }
     }
 
     func pauseTimer() {
-        timerState.isRunning = false
+        applyResult(engine.pause(nowMillis: nowMillis()))
         stopTicking()
     }
 
     func resetTimer() {
-        pauseTimer()
-        timerState = TimerState(
-            currentPhase: .preparation,
-            timeRemaining: settings.preparationTime,
-            totalPhaseTime: settings.preparationTime,
-            currentRound: 0
+        resetEngine(settings)
+    }
+
+    private func resetEngine(_ newSettings: TimerSettings) {
+        stopTicking()
+        applyResult(engine.reset(newSettings, nowMillis: nowMillis()))
+    }
+
+    // MARK: - Application lifecycle
+
+    /// Stop only the UI ticker. The monotonic engine deadline remains active
+    /// and the already scheduled notifications continue to cover the window.
+    func appDidEnterBackground() {
+        sessionPersistence?.save(
+            snapshot: engine.current,
+            selectedPreset: selectedPreset,
+            isMuted: isMuted,
+            nowMillis: nowMillis()
         )
-        phaseEndDate = nil
-        clapperPlayed = false
-        thirtySecondsPlayed = false
+        refreshBackgroundAlerts()
+        stopTicking()
+    }
+
+    /// Catch up from the absolute deadline, then rebuild the rolling window.
+    func appDidBecomeActive() {
+        applyResult(engine.tick(nowMillis: nowMillis()))
+        if engine.state.isRunning {
+            startTicking()
+        }
+        refreshBackgroundAlerts()
+    }
+
+    func refreshBackgroundAlerts() {
+        alertRefreshTask?.cancel()
+        let snapshot = engine.current
+        let now = nowMillis()
+        let muted = isMuted
+        alertRefreshTask = Task {
+            await alertScheduler.refresh(snapshot: snapshot, nowMillis: now, isMuted: muted)
+        }
     }
 
     // MARK: - Tick
 
     private func startTicking() {
         stopTicking()
-        // 0.25 s cadence: the remaining time is recomputed from the wall
-        // clock, so a late fire just shifts into the next computed second.
+        guard engine.state.isRunning else { return }
         tickTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             self?.tick()
         }
@@ -136,96 +190,82 @@ final class TimerViewModel {
     }
 
     private func tick() {
-        guard timerState.isRunning, let endDate = phaseEndDate else { return }
-
-        let remaining = max(0, Int(ceil(endDate.timeIntervalSinceNow)))
-        guard remaining != timerState.timeRemaining else { return }
-        let previous = timerState.timeRemaining
-
-        // Sound cues — same thresholds and guards as the Android app.
-        if timerState.currentPhase == .work {
-            if settings.clapperEnabled, !clapperPlayed,
-               previous > 11, remaining <= 11 {
-                playClapper()
-                clapperPlayed = true
-            }
-            if settings.thirtySecondsEnabled, !thirtySecondsPlayed,
-               timerState.totalPhaseTime > 30,
-               previous > 30, remaining <= 30 {
-                playThirtySeconds()
-                thirtySecondsPlayed = true
-            }
-        }
-
-        if remaining < 1 {
-            advancePhase()
-        } else {
-            timerState.timeRemaining = remaining
+        applyResult(engine.tick(nowMillis: nowMillis()))
+        if !engine.state.isRunning {
+            stopTicking()
         }
     }
 
-    // MARK: - Phase machine
+    private func applyResult(_ result: TimerEngineResult) {
+        let previousState = timerState
+        settings = result.snapshot.settings
+        timerState = result.snapshot.state
+        let now = nowMillis()
 
-    private func advancePhase() {
-        switch timerState.currentPhase {
-
-        case .preparation:
-            playBells(count: settings.startBellCount)
-            timerState.currentPhase = .work
-            timerState.currentRound = 1
-            timerState.timeRemaining = settings.workTime
-            timerState.totalPhaseTime = settings.workTime
-            clapperPlayed = false
-            thirtySecondsPlayed = false
-
-        case .work:
-            // rounds == 0 means unlimited rounds.
-            let totalRounds = settings.rounds == 0 ? Int.max : settings.rounds
-
-            if timerState.currentRound < totalRounds {
-                playBells(count: settings.endBellCount)
-                timerState.currentPhase = .rest
-                timerState.timeRemaining = settings.restTime
-                timerState.totalPhaseTime = settings.restTime
-            } else {
-                if settings.endBellEnabled, !isMuted {
+        for event in result.events {
+            switch event.type {
+            case .stopAllSounds:
+                soundPlayer.stopAll()
+            case .cancelPendingBells:
+                soundPlayer.cancelPendingBells()
+            case .startBell, .endBell:
+                if shouldPlayCue(event, now: now) {
+                    soundPlayer.playBell(count: event.bellCount)
+                }
+            case .clapper:
+                if shouldPlayCue(event, now: now) {
+                    soundPlayer.playClapper()
+                }
+            case .thirtySeconds:
+                if shouldPlayCue(event, now: now) {
+                    soundPlayer.playThirtySeconds()
+                }
+            case .endSession:
+                if shouldPlayCue(event, now: now) {
                     soundPlayer.playEndRounds()
                 }
-                resetTimer()
-                return
             }
-
-        case .rest:
-            playBells(count: settings.startBellCount)
-            timerState.currentPhase = .work
-            timerState.currentRound += 1
-            timerState.timeRemaining = settings.workTime
-            timerState.totalPhaseTime = settings.workTime
-            clapperPlayed = false
-            thirtySecondsPlayed = false
         }
 
-        phaseEndDate = Date().addingTimeInterval(TimeInterval(timerState.timeRemaining))
+        persistResult(result, now: now)
+        let shouldRefresh = !result.events.isEmpty
+            || previousState.isRunning != result.snapshot.state.isRunning
+            || previousState.currentPhase != result.snapshot.state.currentPhase
+            || previousState.currentRound != result.snapshot.state.currentRound
+        if shouldRefresh {
+            refreshBackgroundAlerts()
+        }
     }
 
-    // MARK: - Sounds
-
-    private func playBells(count: Int) {
-        guard settings.bellEnabled, !isMuted else { return }
-        soundPlayer.playBell(count: count)
+    private func persistResult(_ result: TimerEngineResult, now: Int64) {
+        guard let sessionPersistence else { return }
+        let lastSave = lastPersistenceAt
+        if !result.events.isEmpty
+            || !result.snapshot.state.isRunning
+            || lastSave == nil
+            || now - (lastSave ?? now) >= 1_000 {
+            sessionPersistence.save(
+                snapshot: result.snapshot,
+                selectedPreset: selectedPreset,
+                isMuted: isMuted,
+                nowMillis: now
+            )
+            lastPersistenceAt = now
+        }
     }
 
-    private func playClapper() {
-        guard !isMuted else { return }
-        soundPlayer.playClapper()
+    /// Suppress stale cues when a late tick catches up several phases.
+    private func shouldPlayCue(_ event: TimerEvent, now: Int64) -> Bool {
+        !isMuted && now - event.atMillis <= Self.maxCueLatenessMillis
     }
 
-    private func playThirtySeconds() {
-        guard !isMuted else { return }
-        soundPlayer.playThirtySeconds()
+    private func nowMillis() -> Int64 {
+        MonotonicClock.milliseconds
     }
 
     deinit {
         stopTicking()
     }
+
+    private static let maxCueLatenessMillis: Int64 = 1_000
 }

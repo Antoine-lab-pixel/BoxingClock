@@ -1,8 +1,6 @@
 package com.antoinelabpixel.boxingclock.ui.screens
 
-import android.app.Activity
 import android.content.res.Configuration
-import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -14,13 +12,11 @@ import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,17 +50,6 @@ fun MainScreen(
 
     val isInitialState = !timerState.hasStarted
 
-    // Keep screen on while the timer is running
-    val window = (LocalContext.current as Activity).window
-    DisposableEffect(timerState.isRunning) {
-        if (timerState.isRunning) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-        onDispose {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -74,6 +59,7 @@ fun MainScreen(
         if (isInitialState) {
             StartOverlay(
                 timeRemaining = timerState.timeRemaining,
+                phase = timerState.currentPhase,
                 onStartClick = onStartClick,
                 isLandscape = isLandscape,
                 modifier = if (isLandscape) Modifier.fillMaxSize() else Modifier.align(Alignment.Center)
@@ -198,7 +184,12 @@ fun MainScreen(
             // Progress indicator (drawn last so it sits above the scrim):
             // horizontal along the physical top in landscape (above the
             // gear/mute row), vertical along the trailing edge in portrait.
-            val progress = timerState.timeRemaining.toFloat() / timerState.totalPhaseTime.toFloat()
+            val progress = if (timerState.totalPhaseTime > 0) {
+                (timerState.timeRemaining.toFloat() / timerState.totalPhaseTime.toFloat())
+                    .coerceIn(0f, 1f)
+            } else {
+                0f
+            }
             if (isLandscape) {
                 Box(
                     modifier = Modifier
@@ -357,10 +348,12 @@ private fun formatDuration(seconds: Int): String =
 @Composable
 fun StartOverlay(
     timeRemaining: Int,
+    phase: Phase = Phase.PREPARATION,
     onStartClick: () -> Unit,
     isLandscape: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val startLabel = if (phase == Phase.WORK) "Work" else "Prep"
     if (isLandscape) {
         Box(modifier = modifier.clickable { onStartClick() }) {
             Icon(
@@ -372,7 +365,7 @@ fun StartOverlay(
                     .align(Alignment.Center)
             )
             Text(
-                text = "Prep ${timeRemaining}s",
+                text = "$startLabel ${timeRemaining}s",
                 fontSize = 64.sp,
                 fontWeight = FontWeight.Black,
                 letterSpacing = (-1).sp,
@@ -406,7 +399,7 @@ fun StartOverlay(
                 modifier = Modifier.size(360.dp)
             )
             Text(
-                text = "Prep ${timeRemaining}s",
+                text = "$startLabel ${timeRemaining}s",
                 fontSize = 64.sp,
                 fontWeight = FontWeight.Black,
                 letterSpacing = (-1).sp,

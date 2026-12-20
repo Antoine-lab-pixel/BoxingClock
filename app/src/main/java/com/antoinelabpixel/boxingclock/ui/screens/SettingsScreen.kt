@@ -1,5 +1,6 @@
 package com.antoinelabpixel.boxingclock.ui.screens
 
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,9 +17,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.antoinelabpixel.boxingclock.ExactAlarmPermission
+import com.antoinelabpixel.boxingclock.R
 import com.antoinelabpixel.boxingclock.model.TimerSettings
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,10 +88,16 @@ fun SettingsScreen(
                 }
             }
 
-            val audioManager = LocalContext.current.getSystemService(AudioManager::class.java)
-            val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-            var alarmVolume by remember {
-                mutableStateOf(audioManager.getStreamVolume(AudioManager.STREAM_ALARM).toFloat().coerceAtLeast(1f))
+            val context = LocalContext.current
+            val audioManager = context.getSystemService(AudioManager::class.java)
+            val stream = remember(audioManager) { outputStream(audioManager) }
+            val maxVolume = audioManager.getStreamMaxVolume(stream)
+            val sliderMax = maxVolume.coerceAtLeast(2)
+            var alarmVolume by remember(stream) {
+                mutableStateOf(
+                    audioManager.getStreamVolume(stream).toFloat()
+                        .coerceIn(1f, sliderMax.toFloat())
+                )
             }
 
             Column(
@@ -130,17 +140,18 @@ fun SettingsScreen(
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.VolumeUp,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.volume_description),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Slider(
-                    value = alarmVolume,
+                    value = alarmVolume.coerceIn(1f, sliderMax.toFloat()),
                     onValueChange = {
                         alarmVolume = it
-                        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, it.toInt(), 0)
+                        audioManager.setStreamVolume(stream, it.toInt(), 0)
                     },
-                    valueRange = 1f..maxVolume.toFloat(),
-                    steps = maxVolume - 2,
+                    valueRange = 1f..sliderMax.toFloat(),
+                    steps = (sliderMax - 2).coerceAtLeast(0),
+                    enabled = maxVolume > 1,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
@@ -151,6 +162,29 @@ fun SettingsScreen(
                 )
             }
             HorizontalDivider()
+
+            if (!ExactAlarmPermission.canScheduleExactAlarms(context)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.exact_alarm_title), fontWeight = FontWeight.Bold)
+                        Text(
+                            text = stringResource(R.string.exact_alarm_description),
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Button(onClick = { ExactAlarmPermission.openSystemSettings(context) }) {
+                        Text(stringResource(R.string.exact_alarm_action))
+                    }
+                }
+                HorizontalDivider()
+            }
 
             // Bell toggle
             Row(
@@ -278,3 +312,17 @@ private fun SettingRow(label: String, value: String, enabled: Boolean = true, on
 private fun formatDuration(seconds: Int): String =
     if (seconds >= 60) String.format("%d:%02d", seconds / 60, seconds % 60)
     else "${seconds}s"
+
+private fun outputStream(audioManager: AudioManager): Int {
+    val hasBluetoothOutput = try {
+        audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { device ->
+            device.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                device.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                device.type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                device.type == AudioDeviceInfo.TYPE_HEARING_AID
+        }
+    } catch (_: Exception) {
+        false
+    }
+    return if (hasBluetoothOutput) AudioManager.STREAM_MUSIC else AudioManager.STREAM_ALARM
+}

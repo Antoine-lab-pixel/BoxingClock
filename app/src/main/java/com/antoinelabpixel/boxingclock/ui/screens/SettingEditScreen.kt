@@ -7,9 +7,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.antoinelabpixel.boxingclock.R
 import com.antoinelabpixel.boxingclock.model.TimerSettings
 import com.antoinelabpixel.boxingclock.ui.components.BellsPicker
 import com.antoinelabpixel.boxingclock.ui.components.RoundsPicker
@@ -52,6 +54,7 @@ fun SettingEditScreen(
     var rounds by remember { mutableIntStateOf(settings.rounds) }
     var startBellCount by remember { mutableIntStateOf(settings.startBellCount) }
     var endBellCount by remember { mutableIntStateOf(settings.endBellCount) }
+    val isWorkDurationValid = settingKey != "work" || minutes * 60 + seconds > 0
 
     Scaffold(
         topBar = {
@@ -98,6 +101,13 @@ fun SettingEditScreen(
                     )
                 }
 
+                if (!isWorkDurationValid) {
+                    Text(
+                        text = stringResource(R.string.work_duration_min_error),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
                 Button(
                     onClick = {
                         val newSettings = when (settingKey) {
@@ -112,6 +122,7 @@ fun SettingEditScreen(
                         onSettingsChange(newSettings)
                         onBackClick()
                     },
+                    enabled = isWorkDurationValid,
                     modifier = Modifier.width(160.dp)
                 ) {
                     Text("OK", fontSize = 18.sp, fontWeight = FontWeight.Bold)

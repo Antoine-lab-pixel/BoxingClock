@@ -36,10 +36,27 @@ iOS version of BoxingClock for personal use. SwiftUI port of the Android app
 
 ## Audio behavior
 
-Sounds play through `AVAudioSession` `.playback` + `.duckOthers`: they are
+Foreground sounds play through `AVAudioSession` `.playback` + `.duckOthers`: they are
 audible even when the iPhone is in silent mode, and any playing music ducks
 during the bell then comes back — the closest equivalent to the Android alarm
 stream.
+
+## Background alerts
+
+Foreground sounds use the player above. While the app is backgrounded, alerts
+use a rolling window of at most **64 local notifications**, rebuilt on events
+and when the app becomes active. The list is **not** replenished while the app
+stays in the background. Once the window is exhausted, later alerts are not
+guaranteed until the next opening; unlimited rounds cannot be covered
+indefinitely in one absence. The engine catches up from its monotonic deadline
+when the app opens, and missed alerts are not replayed.
+
+Notification delivery is not millisecond-exact and depends on permission,
+silent/DND settings and system load. CAF copies of the sounds are included for
+notifications and copied to `Library/Sounds` when needed; the system sound is
+the fallback. Rapid overlapping strikes and actual locked-screen behavior must
+be validated on a physical iPhone. See `../docs/validation-checklist.md` at the
+repository root.
 
 ## Android / F-Droid impact
 

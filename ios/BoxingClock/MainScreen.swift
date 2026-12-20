@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 // MARK: - Phase colors (parity with ui/theme/Color.kt)
 
@@ -60,13 +59,6 @@ struct MainScreen: View {
 
             topBar
         }
-        // Keep the screen on while the timer runs (FLAG_KEEP_SCREEN_ON parity).
-        .onChange(of: viewModel.timerState.isRunning) { _, isRunning in
-            UIApplication.shared.isIdleTimerDisabled = isRunning
-        }
-        .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
-        }
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(isPresented: $showSettings) {
             SettingsScreen(viewModel: viewModel)
@@ -90,10 +82,14 @@ struct MainScreen: View {
             .onTapGesture { viewModel.startTimer() }
     }
 
+    private var startLabel: String {
+        viewModel.timerState.currentPhase == .work ? "Work" : "Prep"
+    }
+
     private var portraitStartOverlay: some View {
         VStack(spacing: 0) {
             playIcon
-            Text("Prep \(viewModel.timerState.timeRemaining)s")
+            Text("\(startLabel) \(viewModel.timerState.timeRemaining)s")
                 .font(.system(size: 64, weight: .black))
                 .tracking(-1)
                 .foregroundColor(.black)
@@ -108,7 +104,7 @@ struct MainScreen: View {
     private var landscapeStartOverlay: some View {
         ZStack {
             playIcon
-            Text("Prep \(viewModel.timerState.timeRemaining)s")
+            Text("\(startLabel) \(viewModel.timerState.timeRemaining)s")
                 .font(.system(size: 64, weight: .black))
                 .tracking(-1)
                 .foregroundColor(.black)
@@ -237,8 +233,9 @@ struct MainScreen: View {
     /// physical top in landscape (above the gear/mute row) — fill shrinks
     /// with the remaining time.
     private var progressIndicator: some View {
-        let progress = Double(viewModel.timerState.timeRemaining)
+        let rawProgress = Double(viewModel.timerState.timeRemaining)
             / Double(max(1, viewModel.timerState.totalPhaseTime))
+        let progress = min(max(rawProgress, 0), 1)
 
         return Color.clear
             .ignoresSafeArea()

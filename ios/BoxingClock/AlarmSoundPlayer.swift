@@ -132,6 +132,32 @@ final class AlarmSoundPlayer: NSObject, SoundPlaying, AVAudioPlayerDelegate {
     func playThirtySeconds() { play(.thirtySeconds) }
     func playEndRounds() { play(.end) }
 
+    /// Invalidates scheduled strikes without cutting a bell that is already
+    /// ringing. The generation check in each scheduled block prevents it from
+    /// starting after this call.
+    func cancelPendingBells() {
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            self.bellGeneration += 1
+        }
+    }
+
+    /// Immediately stops current sounds and invalidates every scheduled strike.
+    /// Called from the main thread, never from `sessionQueue`; syncing here
+    /// ensures mute has taken effect when this method returns.
+    func stopAll() {
+        sessionQueue.sync {
+            self.bellGeneration += 1
+            self.stopBells()
+            self.current?.stop()
+            self.current = nil
+            try? AVAudioSession.sharedInstance().setActive(
+                false,
+                options: [.notifyOthersOnDeactivation]
+            )
+        }
+    }
+
     /// Stops every ringing bell strike. Must be called on sessionQueue.
     private func stopBells() {
         bellPlayers.forEach { $0.stop() }

@@ -1,0 +1,39 @@
+name: iOS
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core-tests:
+    name: Core tests (Swift Package)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run pure timer engine tests
+        run: swift test --package-path ios
+
+  app-build:
+    name: Build iOS app
+    needs: core-tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for iOS Simulator
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project BoxingClock.xcodeproj \
+            -scheme BoxingClock \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build

@@ -51,6 +51,10 @@ struct SettingEditScreen: View {
         }
     }
 
+    private var isWorkDurationValid: Bool {
+        settingKey != "work" || minutes * 60 + seconds > 0
+    }
+
     var body: some View {
         VStack(spacing: 40) {
             switch settingKey {
@@ -64,6 +68,11 @@ struct SettingEditScreen: View {
                 BellsPickerView(label: "Bells at round end", count: $endBellCount)
             default:
                 EmptyView()
+            }
+
+            if !isWorkDurationValid {
+                Text("Work must be at least 1 second")
+                    .foregroundStyle(.red)
             }
 
             Button {
@@ -85,6 +94,7 @@ struct SettingEditScreen: View {
                     .frame(width: 160)
             }
             .buttonStyle(.borderedProminent)
+            .disabled(!isWorkDurationValid)
         }
         .navigationBarTitleDisplayMode(.inline)
         .navigationTitle(title)
