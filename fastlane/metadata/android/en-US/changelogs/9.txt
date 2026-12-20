@@ -1,0 +1,6 @@
+Background-safe timer rules and landscape fixes:
+- Prep and rest can be disabled (0 s); work requires at least 1 second
+- Reliable background alerts: countdown and sounds keep running with the screen off
+- Landscape display fixed: countdown sized to the real viewport
+- Session survives process death and is invalidated after a reboot or clock change
+- Notification warnings removed from the settings

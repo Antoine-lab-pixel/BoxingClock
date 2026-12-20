@@ -1,0 +1,6 @@
+Règles du minuteur résistantes à l'arrière-plan et corrections paysage :
+- Préparation et repos désactivables (0 s) ; travail d'au moins 1 seconde
+- Alertes en arrière-plan fiables : le chrono et les sons continuent écran éteint
+- Affichage paysage corrigé : chrono dimensionné sur la hauteur réelle
+- La session survit à la mort du processus et est invalidée après redémarrage ou changement d'horloge
+- Avertissements de notifications retirés des paramètres
