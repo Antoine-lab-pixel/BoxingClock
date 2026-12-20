@@ -470,14 +470,14 @@ fun TimerDisplay(
             // viewport. The glyph bottom sits at the font ascent (~0.93 em)
             // from the line-box top, so the font may exceed the available
             // height only if the line box is shifted up to compensate: the
-            // 1.15x size with a -0.08x offset keeps the digit fully visible
-            // and centered in the free zone.
+            // 1.05x size with a -0.04x offset keeps the digit fully visible
+            // and slightly larger than the plain fit.
             LandscapeTimerText(
                 text = timeInSeconds.toString(),
-                heightFraction = 1.15f,
+                heightFraction = 1.05f,
                 letterSpacingFraction = -0.031f,
                 widthPerFontSize = 1.4f,
-                offsetFraction = -0.08f
+                offsetFraction = -0.04f
             )
         }
         timeInSeconds < 60 -> {
