@@ -10,5 +10,6 @@ Fonctionnalités :
 - Bouton pour couper les sons de l'app sur l'écran principal
 - Contrôle du volume dans les paramètres
 - L'écran reste allumé pendant toute la durée du chrono
+- Alertes en arrière-plan fiables : le chrono et les sons continuent écran éteint (service au premier plan sur Android, notifications locales sur iOS)
 - Modes portrait et paysage
 - Sans publicité, sans pistage, sans internet

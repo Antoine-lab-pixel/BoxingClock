@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">BoxingClock</string>
+    <string name="work_duration_min_error">Le travail doit durer au moins 1 seconde</string>
+    <string name="volume_description">Volume</string>
+    <string name="notification_channel_name">Minuteur de boxe</string>
+    <string name="notification_channel_description">Session de boxe en cours</string>
+    <string name="notification_ready">Prêt</string>
+    <string name="notification_paused">En pause · %1$s</string>
+    <string name="notification_pause">Pause</string>
+    <string name="notification_resume">Reprendre</string>
+    <string name="notification_reset">Reset</string>
+    <string name="notification_mute">Couper le son</string>
+    <string name="notification_unmute">Activer le son</string>
+</resources>

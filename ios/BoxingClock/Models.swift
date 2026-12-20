@@ -31,6 +31,37 @@ struct TimerSettings: Codable, Equatable {
 
 }
 
+extension TimerSettings {
+    /// Keeps persisted or programmatically supplied settings within the rules
+    /// supported by the timer. Work is mandatory; preparation and rest may be
+    /// disabled with zero.
+    func sanitized() -> TimerSettings {
+        var copy = self
+        copy.preparationTime = max(0, copy.preparationTime)
+        copy.workTime = max(1, copy.workTime)
+        copy.restTime = max(0, copy.restTime)
+        copy.rounds = min(max(copy.rounds, 0), 20)
+        copy.startBellCount = min(max(copy.startBellCount, 1), 5)
+        copy.endBellCount = min(max(copy.endBellCount, 1), 5)
+        return copy
+    }
+
+    /// Initial snapshot, skipping a disabled preparation phase.
+    func initialTimerState() -> TimerState {
+        let settings = sanitized()
+        let hasPreparation = settings.preparationTime > 0
+        let duration = hasPreparation ? settings.preparationTime : settings.workTime
+        return TimerState(
+            currentPhase: hasPreparation ? .preparation : .work,
+            timeRemaining: duration,
+            totalPhaseTime: duration,
+            currentRound: 0,
+            isRunning: false,
+            hasStarted: false
+        )
+    }
+}
+
 /// Tolerant decoding (extension, so the memberwise init is preserved):
 /// presets saved before the bell counts existed have no such keys — fall
 /// back to the defaults instead of failing the whole decode (and resetting
@@ -53,7 +84,7 @@ extension TimerSettings {
 }
 
 /// Snapshot of the timer, mirroring the Android `TimerState`.
-struct TimerState: Equatable {
+struct TimerState: Equatable, Codable {
     var currentPhase: Phase = .preparation
     var timeRemaining: Int = 10
     var totalPhaseTime: Int = 10         // total duration of the current phase

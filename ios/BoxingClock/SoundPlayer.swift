@@ -11,6 +11,12 @@ protocol SoundPlaying: AnyObject {
     func playClapper()
     func playThirtySeconds()
     func playEndRounds()
+
+    /// Cancels strikes that have not started yet, leaving current ring(s) alone.
+    func cancelPendingBells()
+
+    /// Immediately stops all current sounds and cancels all pending strikes.
+    func stopAll()
 }
 
 /// No-op player — used in previews and tests, and before the audio layer
@@ -22,4 +28,6 @@ final class NullSoundPlayer: SoundPlaying {
     func playClapper() {}
     func playThirtySeconds() {}
     func playEndRounds() {}
+    func cancelPendingBells() {}
+    func stopAll() {}
 }

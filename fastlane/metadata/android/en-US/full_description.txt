@@ -10,5 +10,6 @@ Features:
 - Mute button on the main screen
 - Alarm volume control in settings
 - Screen stays on while the timer is running
+- Reliable background alerts: the countdown and audio cues keep running with the screen off (foreground service on Android, local notifications on iOS)
 - Portrait and landscape support
 - No ads, no tracking, no internet

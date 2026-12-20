@@ -1,8 +1,6 @@
 package com.antoinelabpixel.boxingclock.ui.screens
 
-import android.app.Activity
 import android.content.res.Configuration
-import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -14,14 +12,14 @@ import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.antoinelabpixel.boxingclock.model.Phase
@@ -54,17 +52,6 @@ fun MainScreen(
 
     val isInitialState = !timerState.hasStarted
 
-    // Keep screen on while the timer is running
-    val window = (LocalContext.current as Activity).window
-    DisposableEffect(timerState.isRunning) {
-        if (timerState.isRunning) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-        onDispose {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -74,6 +61,7 @@ fun MainScreen(
         if (isInitialState) {
             StartOverlay(
                 timeRemaining = timerState.timeRemaining,
+                phase = timerState.currentPhase,
                 onStartClick = onStartClick,
                 isLandscape = isLandscape,
                 modifier = if (isLandscape) Modifier.fillMaxSize() else Modifier.align(Alignment.Center)
@@ -198,7 +186,12 @@ fun MainScreen(
             // Progress indicator (drawn last so it sits above the scrim):
             // horizontal along the physical top in landscape (above the
             // gear/mute row), vertical along the trailing edge in portrait.
-            val progress = timerState.timeRemaining.toFloat() / timerState.totalPhaseTime.toFloat()
+            val progress = if (timerState.totalPhaseTime > 0) {
+                (timerState.timeRemaining.toFloat() / timerState.totalPhaseTime.toFloat())
+                    .coerceIn(0f, 1f)
+            } else {
+                0f
+            }
             if (isLandscape) {
                 Box(
                     modifier = Modifier
@@ -357,10 +350,12 @@ private fun formatDuration(seconds: Int): String =
 @Composable
 fun StartOverlay(
     timeRemaining: Int,
+    phase: Phase = Phase.PREPARATION,
     onStartClick: () -> Unit,
     isLandscape: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val startLabel = if (phase == Phase.WORK) "Work" else "Prep"
     if (isLandscape) {
         Box(modifier = modifier.clickable { onStartClick() }) {
             Icon(
@@ -372,7 +367,7 @@ fun StartOverlay(
                     .align(Alignment.Center)
             )
             Text(
-                text = "Prep ${timeRemaining}s",
+                text = "$startLabel ${timeRemaining}s",
                 fontSize = 64.sp,
                 fontWeight = FontWeight.Black,
                 letterSpacing = (-1).sp,
@@ -406,7 +401,7 @@ fun StartOverlay(
                 modifier = Modifier.size(360.dp)
             )
             Text(
-                text = "Prep ${timeRemaining}s",
+                text = "$startLabel ${timeRemaining}s",
                 fontSize = 64.sp,
                 fontWeight = FontWeight.Black,
                 letterSpacing = (-1).sp,
@@ -421,6 +416,38 @@ fun StartOverlay(
                 modifier = Modifier.padding(top = 12.dp)
             )
         }
+    }
+}
+
+/// Landscape timer text sized from the actual viewport height. The size is
+/// computed in dp (converted to sp, so the rendered size is immune to the
+/// system font scale) from the constraints left below the 140 dp landscape
+/// top zone, so the digits always fit on any device height or aspect ratio.
+@Composable
+private fun LandscapeTimerText(
+    text: String,
+    heightFraction: Float,
+    letterSpacingFraction: Float,
+    widthPerFontSize: Float,
+    lineHeightFraction: Float? = null,
+    offsetFraction: Float = 0f
+) {
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val density = LocalDensity.current
+        val byHeight = maxHeight * heightFraction
+        val byWidth = maxWidth / widthPerFontSize
+        val fontSize = byHeight.coerceAtMost(byWidth).coerceAtLeast(96.dp)
+        Text(
+            text = text,
+            fontSize = with(density) { fontSize.toSp() },
+            fontWeight = FontWeight.Black,
+            letterSpacing = with(density) { (fontSize * letterSpacingFraction).toSp() },
+            color = Color.Black,
+            lineHeight = lineHeightFraction?.let {
+                with(density) { (fontSize * it).toSp() }
+            } ?: TextUnit.Unspecified,
+            modifier = Modifier.offset(y = maxHeight * offsetFraction)
+        )
     }
 }
 
@@ -439,14 +466,18 @@ fun TimerDisplay(
 
     when {
         timeInSeconds < 60 && isLandscape -> {
-            // Landscape sub-60 s: single large number
-            Text(
+            // Landscape sub-60 s: single large number sized from the real
+            // viewport. The glyph bottom sits at the font ascent (~0.93 em)
+            // from the line-box top, so the font may exceed the available
+            // height only if the line box is shifted up to compensate: the
+            // 1.05x size with a -0.04x offset keeps the digit fully visible
+            // and slightly larger than the plain fit.
+            LandscapeTimerText(
                 text = timeInSeconds.toString(),
-                fontSize = 389.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = (-12).sp,
-                color = Color.Black,
-                lineHeight = 370.sp
+                heightFraction = 1.05f,
+                letterSpacingFraction = -0.031f,
+                widthPerFontSize = 1.4f,
+                offsetFraction = -0.04f
             )
         }
         timeInSeconds < 60 -> {
@@ -461,14 +492,15 @@ fun TimerDisplay(
             )
         }
         isLandscape -> {
-            // Landscape with minutes remaining: single-line MM:SS
-            Text(
+            // Landscape with minutes remaining: single-line MM:SS, sized
+            // from the real viewport (iOS parity: 256 pt on a ~411 pt
+            // landscape viewport). Line box 0.91× the available height.
+            LandscapeTimerText(
                 text = String.format("%02d:%02d", minutes, seconds),
-                fontSize = 256.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = (-5).sp,
-                color = Color.Black,
-                lineHeight = 247.sp
+                heightFraction = 0.94f,
+                letterSpacingFraction = -0.020f,
+                widthPerFontSize = 3.1f,
+                lineHeightFraction = 0.965f
             )
         }
         else -> {

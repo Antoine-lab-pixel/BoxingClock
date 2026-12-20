@@ -31,7 +31,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     val selectedPreset: Flow<Int> = context.dataStore.data.map { prefs ->
-        prefs[SELECTED_PRESET] ?: 0
+        (prefs[SELECTED_PRESET] ?: 0).coerceIn(0, 2)
     }
 
     val allPresets: Flow<List<TimerSettings>> = context.dataStore.data.map { prefs ->
@@ -43,33 +43,35 @@ class SettingsRepository(private val context: Context) {
                 restTime = prefs[restKey(i)] ?: defaults.restTime,
                 rounds = prefs[roundsKey(i)] ?: defaults.rounds,
                 bellEnabled = prefs[bellKey(i)] ?: defaults.bellEnabled,
-                startBellCount = (prefs[startBellCountKey(i)] ?: defaults.startBellCount).coerceIn(1, 5),
-                endBellCount = (prefs[endBellCountKey(i)] ?: defaults.endBellCount).coerceIn(1, 5),
+                startBellCount = prefs[startBellCountKey(i)] ?: defaults.startBellCount,
+                endBellCount = prefs[endBellCountKey(i)] ?: defaults.endBellCount,
                 endBellEnabled = prefs[endBellKey(i)] ?: defaults.endBellEnabled,
                 clapperEnabled = prefs[clapperKey(i)] ?: defaults.clapperEnabled,
                 thirtySecondsEnabled = prefs[thirtySecondsKey(i)] ?: defaults.thirtySecondsEnabled
-            )
+            ).sanitized()
         }
     }
 
     suspend fun savePreset(index: Int, settings: TimerSettings) {
+        if (index !in 0..2) return
+        val sanitized = settings.sanitized()
         context.dataStore.edit { prefs ->
-            prefs[prepKey(index)] = settings.preparationTime
-            prefs[workKey(index)] = settings.workTime
-            prefs[restKey(index)] = settings.restTime
-            prefs[roundsKey(index)] = settings.rounds
-            prefs[bellKey(index)] = settings.bellEnabled
-            prefs[startBellCountKey(index)] = settings.startBellCount.coerceIn(1, 5)
-            prefs[endBellCountKey(index)] = settings.endBellCount.coerceIn(1, 5)
-            prefs[endBellKey(index)] = settings.endBellEnabled
-            prefs[clapperKey(index)] = settings.clapperEnabled
-            prefs[thirtySecondsKey(index)] = settings.thirtySecondsEnabled
+            prefs[prepKey(index)] = sanitized.preparationTime
+            prefs[workKey(index)] = sanitized.workTime
+            prefs[restKey(index)] = sanitized.restTime
+            prefs[roundsKey(index)] = sanitized.rounds
+            prefs[bellKey(index)] = sanitized.bellEnabled
+            prefs[startBellCountKey(index)] = sanitized.startBellCount
+            prefs[endBellCountKey(index)] = sanitized.endBellCount
+            prefs[endBellKey(index)] = sanitized.endBellEnabled
+            prefs[clapperKey(index)] = sanitized.clapperEnabled
+            prefs[thirtySecondsKey(index)] = sanitized.thirtySecondsEnabled
         }
     }
 
     suspend fun saveSelectedPreset(index: Int) {
         context.dataStore.edit { prefs ->
-            prefs[SELECTED_PRESET] = index
+            prefs[SELECTED_PRESET] = index.coerceIn(0, 2)
         }
     }
 }

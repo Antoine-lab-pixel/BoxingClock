@@ -24,13 +24,13 @@ final class UserDefaultsPresetStore: PresetStoring {
               presets.count == 3 else {
             return Array(repeating: TimerSettings(), count: 3)
         }
-        return presets
+        return presets.map { $0.sanitized() }
     }
 
     func savePreset(_ preset: TimerSettings, at index: Int) {
         var presets = loadPresets()
         guard presets.indices.contains(index) else { return }
-        presets[index] = preset
+        presets[index] = preset.sanitized()
         if let data = try? JSONEncoder().encode(presets) {
             defaults.set(data, forKey: presetsKey)
         }
@@ -43,7 +43,7 @@ final class UserDefaultsPresetStore: PresetStoring {
     }
 
     func saveSelectedPreset(_ index: Int) {
-        defaults.set(index, forKey: selectedKey)
+        defaults.set(min(max(index, 0), 2), forKey: selectedKey)
     }
 
     // MARK: - Alarm volume

@@ -4,16 +4,18 @@ name: Android
 # Release: push a tag matching versionName (e.g. v1.0.5 for versionName "1.0.5")
 # and a GitHub Release is published on this repo with the APKs attached.
 #
-# Optional signing: add the repository secrets RELEASE_KEYSTORE_B64 (base64
+# Release signing: tag releases require RELEASE_KEYSTORE_B64 (base64
 # keystore), RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS and
-# RELEASE_KEY_PASSWORD to get a signed release APK. Without them the release
-# APK is unsigned (a signed debug APK is attached alongside).
+# RELEASE_KEY_PASSWORD. A missing release keystore fails the release instead
+# of publishing an unsigned APK. Debug signing remains optional.
 # DEBUG_KEYSTORE_B64 (optional): stable debug keystore so CI debug APKs
 # can update each other in place instead of failing with a package conflict.
 
 on:
   push:
-    branches: [main, "feat/**"]
+    # feat/** branches run through pull_request only, avoiding duplicate runs
+    # while a PR is open.
+    branches: [main]
     tags: ["v*"]
   pull_request:
     branches: [main]
@@ -47,8 +49,8 @@ jobs:
       - name: Set up Gradle (cache)
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest --console=plain
+      - name: Unit tests & lint
+        run: ./gradlew testDebugUnitTest lintDebug --console=plain
 
       # Decode the stable debug keystore when configured, so CI debug APKs
       # share one signature and install as updates over each other.
@@ -111,17 +113,21 @@ jobs:
             exit 1
           fi
 
-      # Decode the signing keystore only when the secret is configured.
-      - name: Decode release keystore (optional signing)
+      - name: Require release signing
         env:
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
         run: |
-          if [ -n "${RELEASE_KEYSTORE_B64}" ]; then
-            echo "${RELEASE_KEYSTORE_B64}" | base64 --decode > "${RUNNER_TEMP}/release.keystore"
-            echo "RELEASE_KEYSTORE_FILE=${RUNNER_TEMP}/release.keystore" >> "${GITHUB_ENV}"
-          else
-            echo "No RELEASE_KEYSTORE_B64 secret — release APK will be unsigned."
+          if [ -z "${RELEASE_KEYSTORE_B64}" ]; then
+            echo "::error::RELEASE_KEYSTORE_B64 is required for a public tag release"
+            exit 1
           fi
+
+      - name: Decode release keystore
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+        run: |
+          echo "${RELEASE_KEYSTORE_B64}" | base64 --decode > "${RUNNER_TEMP}/release.keystore"
+          echo "RELEASE_KEYSTORE_FILE=${RUNNER_TEMP}/release.keystore" >> "${GITHUB_ENV}"
 
       # Decode the stable debug keystore when configured, so CI debug APKs
       # share one signature and install as updates over each other.
