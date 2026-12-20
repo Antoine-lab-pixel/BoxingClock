@@ -427,11 +427,14 @@ private fun LandscapeTimerText(
     text: String,
     heightFraction: Float,
     lineHeightFraction: Float,
-    letterSpacingFraction: Float
+    letterSpacingFraction: Float,
+    widthPerFontSize: Float
 ) {
     BoxWithConstraints(contentAlignment = Alignment.Center) {
         val density = LocalDensity.current
-        val fontSize = (maxHeight * heightFraction).coerceAtLeast(96.dp)
+        val byHeight = maxHeight * heightFraction
+        val byWidth = maxWidth / widthPerFontSize
+        val fontSize = byHeight.coerceAtMost(byWidth).coerceAtLeast(96.dp)
         Text(
             text = text,
             fontSize = with(density) { fontSize.toSp() },
@@ -459,12 +462,15 @@ fun TimerDisplay(
     when {
         timeInSeconds < 60 && isLandscape -> {
             // Landscape sub-60 s: single large number, sized from the real
-            // viewport so it always fits below the 140 dp top zone.
+            // viewport. Larger than the safe box (parity with the oversized
+            // iOS 467 pt digit): the glyph stays centered and fully visible
+            // while the line box overflows into the empty side margins.
             LandscapeTimerText(
                 text = timeInSeconds.toString(),
-                heightFraction = 0.98f,
+                heightFraction = 1.25f,
                 lineHeightFraction = 0.951f,
-                letterSpacingFraction = -0.031f
+                letterSpacingFraction = -0.031f,
+                widthPerFontSize = 1.4f
             )
         }
         timeInSeconds < 60 -> {
@@ -480,12 +486,14 @@ fun TimerDisplay(
         }
         isLandscape -> {
             // Landscape with minutes remaining: single-line MM:SS, sized
-            // from the real viewport so it always fits.
+            // from the real viewport (iOS parity: 256 pt on a ~411 pt
+            // landscape viewport).
             LandscapeTimerText(
                 text = String.format("%02d:%02d", minutes, seconds),
-                heightFraction = 0.64f,
+                heightFraction = 0.94f,
                 lineHeightFraction = 0.965f,
-                letterSpacingFraction = -0.020f
+                letterSpacingFraction = -0.020f,
+                widthPerFontSize = 3.1f
             )
         }
         else -> {
