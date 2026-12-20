@@ -1,6 +1,5 @@
 package com.antoinelabpixel.boxingclock
 
-import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -69,10 +68,19 @@ class TimerService : Service() {
             ACTION_TICK -> {
                 // A stale alarm can arrive after reset or automatic completion.
                 // Do not leave a permanent "Ready" foreground notification.
-                showForeground(manager.timerState.value)
                 if (manager.hasActiveSession) {
+                    showForeground(manager.timerState.value)
                     manager.onAlarm()
+                } else if (wasActive) {
+                    // Already in the foreground: drop the notification instead
+                    // of re-showing a transient "Ready" flash.
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
                 } else {
+                    // A startForegroundService start must still enter the
+                    // foreground once before stopping, or the system raises
+                    // an exception.
+                    showForeground(manager.timerState.value)
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 }
@@ -230,15 +238,15 @@ class TimerService : Service() {
             ContextCompat.startForegroundService(context, intent)
         }
 
-        fun startForAlarm(context: Context) {
+        fun startForAlarm(context: Context): Boolean {
             val intent = Intent(context, TimerService::class.java).setAction(ACTION_TICK)
-            try {
+            return try {
                 ContextCompat.startForegroundService(context, intent)
+                true
             } catch (_: RuntimeException) {
                 // Inexact alarms do not always grant a background FGS start.
-                // Still give the restored engine a chance to emit its cue.
-                val application = context.applicationContext as Application
-                TimerSessionManager.getInstance(application).onAlarm()
+                // The receiver then emits the cue directly.
+                false
             }
         }
     }

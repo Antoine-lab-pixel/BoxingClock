@@ -293,6 +293,21 @@ final class TimerEngine {
         return Int(min(seconds, Int64(Int.max)))
     }
 
+    // Bells tolerate a late delivery: with inexact background delivery the
+    // tick can arrive seconds late and the bell must still ring. Short cues
+    // keep the strict bound so a multi-phase catch-up never replays a burst
+    // of stale strikes.
+    private static let maxBellLatenessMillis: Int64 = 3_000
+    private static let maxShortCueLatenessMillis: Int64 = 1_000
+
+    /// Maximum accepted lateness before a cue is dropped instead of played.
+    static func cueLatenessLimitMillis(for type: TimerEventType) -> Int64 {
+        switch type {
+        case .clapper, .thirtySeconds: return maxShortCueLatenessMillis
+        default: return maxBellLatenessMillis
+        }
+    }
+
     private static let maxCatchUpTransitions = 10_000
     private static let clapperOffsetMillis: Int64 = 11_000
 }

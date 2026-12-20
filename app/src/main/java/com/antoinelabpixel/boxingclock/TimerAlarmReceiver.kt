@@ -3,12 +3,28 @@ package com.antoinelabpixel.boxingclock
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** Wakes the foreground service for the next phase boundary or sound cue. */
 class TimerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != ACTION_TICK) return
-        TimerService.startForAlarm(context)
+        val appContext = context.applicationContext
+        if (TimerService.startForAlarm(appContext)) return
+
+        // The FGS start was denied. Emit the cue directly, but off the main
+        // thread: playing it performs disk I/O (MediaPlayer.create) and the
+        // receiver must return quickly to avoid an ANR.
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.Default).launch {
+            try {
+                TimerSessionManager.getInstance(appContext).onAlarm()
+            } finally {
+                pendingResult.finish()
+            }
+        }
     }
 
     companion object {

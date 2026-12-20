@@ -61,6 +61,9 @@ class TimerSessionPersistence(context: Context) {
                 isMuted = root.optBoolean("isMuted", false)
             )
         } catch (_: Exception) {
+            // A snapshot that cannot be parsed must not linger and be
+            // re-parsed at every launch: drop it.
+            clear()
             null
         }
     }

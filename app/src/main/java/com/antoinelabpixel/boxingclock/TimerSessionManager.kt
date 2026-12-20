@@ -49,6 +49,7 @@ class TimerSessionManager private constructor(private val application: Applicati
         )
     }
     private var lastPersistenceAt: Long? = null
+    private var scheduledAlarmMillis: Long? = null
     private var isReady = false
     private val _isStartPending = MutableStateFlow(false)
     val isStartPending: StateFlow<Boolean> = _isStartPending.asStateFlow()
@@ -262,9 +263,15 @@ class TimerSessionManager private constructor(private val application: Applicati
     private fun scheduleNextAlarm() {
         val next = engine.nextAlarmMillis(nowMillis())
         if (next == null) {
-            alarmManager.cancel(alarmPendingIntent)
+            if (scheduledAlarmMillis != null) {
+                alarmManager.cancel(alarmPendingIntent)
+                scheduledAlarmMillis = null
+            }
             return
         }
+        // The ticker calls this several times per second while the target is
+        // unchanged; skip the binder round-trip until the deadline moves.
+        if (next == scheduledAlarmMillis) return
         try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                 alarmManager.canScheduleExactAlarms()
@@ -289,11 +296,14 @@ class TimerSessionManager private constructor(private val application: Applicati
                 alarmPendingIntent
             )
         }
+        scheduledAlarmMillis = next
     }
 
-    /** Suppress stale cues when a late tick catches up several phases. */
+    /** Suppress stale cues when a late tick catches up several phases.
+     *  Bells keep a wider tolerance so an inexact alarm under Doze still rings. */
     private fun shouldPlayCue(event: TimerEvent, now: Long): Boolean =
-        !_isMuted.value && now - event.atMillis <= MAX_CUE_LATENESS_MS
+        !_isMuted.value &&
+            now - event.atMillis <= TimerEngine.cueLatenessLimitMillis(event.type)
 
     private fun nowMillis(): Long = SystemClock.elapsedRealtime()
 
@@ -438,7 +448,6 @@ class TimerSessionManager private constructor(private val application: Applicati
 
         private const val ALARM_REQUEST_CODE = 4202
         private const val TICK_INTERVAL_MS = 250L
-        private const val MAX_CUE_LATENESS_MS = 1_000L
 
         // Rapid real-bell rhythm: 0.3s between strikes, so 2-3 strikes land
         // in under a second and cut through gym noise.

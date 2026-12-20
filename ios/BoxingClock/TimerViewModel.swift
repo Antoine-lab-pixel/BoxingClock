@@ -255,8 +255,9 @@ final class TimerViewModel {
     }
 
     /// Suppress stale cues when a late tick catches up several phases.
+    /// Bells keep a wider tolerance so a late background delivery still rings.
     private func shouldPlayCue(_ event: TimerEvent, now: Int64) -> Bool {
-        !isMuted && now - event.atMillis <= Self.maxCueLatenessMillis
+        !isMuted && now - event.atMillis <= TimerEngine.cueLatenessLimitMillis(for: event.type)
     }
 
     private func nowMillis() -> Int64 {
@@ -266,6 +267,4 @@ final class TimerViewModel {
     deinit {
         stopTicking()
     }
-
-    private static let maxCueLatenessMillis: Int64 = 1_000
 }

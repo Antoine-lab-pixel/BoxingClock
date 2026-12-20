@@ -13,7 +13,9 @@ name: Android
 
 on:
   push:
-    branches: [main, "feat/**"]
+    # feat/** branches run through pull_request only, avoiding duplicate runs
+    # while a PR is open.
+    branches: [main]
     tags: ["v*"]
   pull_request:
     branches: [main]

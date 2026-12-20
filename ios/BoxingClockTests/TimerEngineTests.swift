@@ -128,4 +128,137 @@ final class TimerEngineTests: XCTestCase {
         XCTAssertEqual(restored.current, snapshot)
         XCTAssertEqual(restored.deadlineMillis, snapshot.deadlineMillis)
     }
+
+    func testZeroRoundsRunsInfiniteRoundsWithoutSessionEnd() {
+        let engine = TimerEngine(settings: TimerSettings(
+            preparationTime: 0,
+            workTime: 2,
+            restTime: 0,
+            rounds: 0,
+            bellEnabled: false
+        ))
+        engine.start(nowMillis: 0)
+
+        var latest = engine.tick(nowMillis: 2_000)
+        var now: Int64 = 2_000
+        for _ in 0..<50 {
+            now += 2_000
+            latest = engine.tick(nowMillis: now)
+        }
+
+        XCTAssertEqual(latest.snapshot.state.currentRound, 52)
+        XCTAssertTrue(latest.snapshot.state.isRunning)
+        XCTAssertFalse(latest.events.contains { $0.type == .endSession })
+    }
+
+    func testThirtySecondsCueIsSkippedWhenWorkIsShort() {
+        let engine = TimerEngine(settings: TimerSettings(
+            preparationTime: 0,
+            workTime: 30,
+            restTime: 0,
+            rounds: 2,
+            bellEnabled: false,
+            clapperEnabled: true,
+            thirtySecondsEnabled: true
+        ))
+        engine.start(nowMillis: 0)
+
+        let result = engine.tick(nowMillis: 20_000)
+
+        XCTAssertFalse(result.events.contains { $0.type == .thirtySeconds })
+    }
+
+    func testClapperIsSkippedWhenWorkIsShort() {
+        let engine = TimerEngine(settings: TimerSettings(
+            preparationTime: 0,
+            workTime: 11,
+            restTime: 0,
+            rounds: 2,
+            bellEnabled: false,
+            clapperEnabled: true
+        ))
+        engine.start(nowMillis: 0)
+
+        let result = engine.tick(nowMillis: 5_000)
+
+        XCTAssertFalse(result.events.contains { $0.type == .clapper })
+    }
+
+    func testEndBellDisabledSuppressesSessionEndBell() {
+        let engine = TimerEngine(settings: TimerSettings(
+            preparationTime: 0,
+            workTime: 5,
+            restTime: 0,
+            rounds: 1,
+            bellEnabled: false,
+            endBellEnabled: false
+        ))
+        engine.start(nowMillis: 0)
+
+        let finished = engine.tick(nowMillis: 5_000)
+
+        XCTAssertTrue(finished.events.contains { $0.type == .stopAllSounds })
+        XCTAssertFalse(finished.events.contains { $0.type == .endSession })
+    }
+
+    func testCatchUpIsCappedAndResynchronizesInsteadOfLoopingForever() {
+        let engine = TimerEngine(settings: TimerSettings(
+            preparationTime: 0,
+            workTime: 1,
+            restTime: 0,
+            rounds: 0,
+            bellEnabled: false
+        ))
+        engine.start(nowMillis: 0)
+
+        // 20,000 s late: far beyond maxCatchUpTransitions one-second phases.
+        let result = engine.tick(nowMillis: 20_000_000)
+
+        XCTAssertTrue(result.snapshot.state.isRunning)
+        XCTAssertTrue(result.snapshot.state.currentRound <= 10_001)
+        XCTAssertTrue((result.snapshot.deadlineMillis ?? 0) > 20_000_000)
+    }
+
+    func testLateBellStillEmittedWithinToleranceButOldCatchUpBellsAreNot() {
+        let engine = TimerEngine(settings: TimerSettings(
+            preparationTime: 0,
+            workTime: 10,
+            restTime: 5,
+            rounds: 2,
+            endBellEnabled: false
+        ))
+        engine.start(nowMillis: 0)
+
+        // 2 s late: within the bell tolerance, the end-of-round bell keeps
+        // its original timestamp so the view model can still ring it.
+        let late = engine.tick(nowMillis: 12_000)
+        let bell = late.events.first { $0.type == .endBell }
+        XCTAssertEqual(bell?.atMillis, 10_000)
+
+        // Multi-phase catch-up: the first round's bell is far in the past and
+        // must be droppable by the lateness rule.
+        let engine2 = TimerEngine(settings: TimerSettings(
+            preparationTime: 0,
+            workTime: 10,
+            restTime: 5,
+            rounds: 2,
+            endBellEnabled: false
+        ))
+        engine2.start(nowMillis: 0)
+        let caughtUp = engine2.tick(nowMillis: 25_000)
+        let staleBell = caughtUp.events.first { $0.type == .endBell }
+        XCTAssertEqual(staleBell?.atMillis, 10_000)
+        if let atMillis = staleBell?.atMillis {
+            XCTAssertTrue(25_000 - atMillis >
+                TimerEngine.cueLatenessLimitMillis(for: .endBell))
+        }
+    }
+
+    func testBellsTolerateMoreLatenessThanShortCues() {
+        XCTAssertEqual(TimerEngine.cueLatenessLimitMillis(for: .startBell), 3_000)
+        XCTAssertEqual(TimerEngine.cueLatenessLimitMillis(for: .endBell), 3_000)
+        XCTAssertEqual(TimerEngine.cueLatenessLimitMillis(for: .endSession), 3_000)
+        XCTAssertEqual(TimerEngine.cueLatenessLimitMillis(for: .clapper), 1_000)
+        XCTAssertEqual(TimerEngine.cueLatenessLimitMillis(for: .thirtySeconds), 1_000)
+    }
 }

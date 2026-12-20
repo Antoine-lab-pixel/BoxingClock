@@ -356,6 +356,19 @@ class TimerEngine(settings: TimerSettings) {
         const val CLAPPER_OFFSET_MS = 11_000L
         private const val MAX_CATCH_UP_TRANSITIONS = 10_000
 
+        // Bells tolerate a late delivery: with inexact alarms under Doze the
+        // tick can arrive seconds late and the bell must still ring. Short
+        // cues keep the strict bound so a multi-phase catch-up never replays
+        // a burst of stale strikes.
+        private const val MAX_BELL_LATENESS_MS = 3_000L
+        private const val MAX_SHORT_CUE_LATENESS_MS = 1_000L
+
+        /** Maximum accepted lateness before a cue is dropped instead of played. */
+        fun cueLatenessLimitMillis(type: TimerEventType): Long = when (type) {
+            TimerEventType.CLAPPER, TimerEventType.THIRTY_SECONDS -> MAX_SHORT_CUE_LATENESS_MS
+            else -> MAX_BELL_LATENESS_MS
+        }
+
         fun ceilSeconds(millis: Long): Int {
             if (millis <= 0L) return 0
             val seconds = millis / 1000L + if (millis % 1000L == 0L) 0L else 1L

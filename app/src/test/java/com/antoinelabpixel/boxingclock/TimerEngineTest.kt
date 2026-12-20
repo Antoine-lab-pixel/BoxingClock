@@ -191,4 +191,170 @@ class TimerEngineTest {
         assertEquals(snapshot, restored.current)
         assertEquals(snapshot.deadlineMillis, restored.deadlineMillis)
     }
+
+    @Test
+    fun zeroRoundsRunsInfiniteRoundsWithoutSessionEnd() {
+        val engine = TimerEngine(
+            TimerSettings(
+                preparationTime = 0,
+                workTime = 2,
+                restTime = 0,
+                rounds = 0,
+                bellEnabled = false
+            )
+        )
+        engine.start(0L)
+
+        var latest = engine.tick(2_000L)
+        var now = 2_000L
+        repeat(50) {
+            now += 2_000
+            latest = engine.tick(now)
+        }
+
+        assertEquals(52, latest.snapshot.state.currentRound)
+        assertTrue(latest.snapshot.state.isRunning)
+        assertTrue(latest.events.none { it.type == TimerEventType.END_SESSION })
+    }
+
+    @Test
+    fun thirtySecondsCueIsSkippedWhenWorkIsShort() {
+        val engine = TimerEngine(
+            TimerSettings(
+                preparationTime = 0,
+                workTime = 30,
+                restTime = 0,
+                rounds = 2,
+                bellEnabled = false,
+                clapperEnabled = true,
+                thirtySecondsEnabled = true
+            )
+        )
+        engine.start(0L)
+
+        val result = engine.tick(20_000L)
+
+        assertTrue(result.events.none { it.type == TimerEventType.THIRTY_SECONDS })
+    }
+
+    @Test
+    fun clapperIsSkippedWhenWorkIsShort() {
+        val engine = TimerEngine(
+            TimerSettings(
+                preparationTime = 0,
+                workTime = 11,
+                restTime = 0,
+                rounds = 2,
+                bellEnabled = false,
+                clapperEnabled = true
+            )
+        )
+        engine.start(0L)
+
+        val result = engine.tick(5_000L)
+
+        assertTrue(result.events.none { it.type == TimerEventType.CLAPPER })
+    }
+
+    @Test
+    fun endBellDisabledSuppressesSessionEndBell() {
+        val engine = TimerEngine(
+            TimerSettings(
+                preparationTime = 0,
+                workTime = 5,
+                restTime = 0,
+                rounds = 1,
+                bellEnabled = false,
+                endBellEnabled = false
+            )
+        )
+        engine.start(0L)
+
+        val finished = engine.tick(5_000L)
+
+        assertTrue(finished.events.any { it.type == TimerEventType.STOP_ALL_SOUNDS })
+        assertTrue(finished.events.none { it.type == TimerEventType.END_SESSION })
+    }
+
+    @Test
+    fun catchUpIsCappedAndResynchronizesInsteadOfLoopingForever() {
+        val engine = TimerEngine(
+            TimerSettings(
+                preparationTime = 0,
+                workTime = 1,
+                restTime = 0,
+                rounds = 0,
+                bellEnabled = false
+            )
+        )
+        engine.start(0L)
+
+        // 20,000 s late: far beyond MAX_CATCH_UP_TRANSITIONS one-second phases.
+        val result = engine.tick(20_000_000L)
+
+        assertTrue(result.snapshot.state.isRunning)
+        assertTrue(result.snapshot.state.currentRound <= 10_001)
+        assertTrue(result.snapshot.deadlineMillis!! > 20_000_000L)
+    }
+
+    @Test
+    fun lateBellStillEmittedWithinToleranceButOldCatchUpBellsAreNot() {
+        val engine = TimerEngine(
+            TimerSettings(
+                preparationTime = 0,
+                workTime = 10,
+                restTime = 5,
+                rounds = 2,
+                endBellEnabled = false
+            )
+        )
+        engine.start(0L)
+
+        // 2 s late: within the bell tolerance, the end-of-round bell keeps its
+        // original timestamp so the manager can still ring it.
+        val late = engine.tick(12_000L)
+        val bell = late.events.single { it.type == TimerEventType.END_BELL }
+        assertEquals(10_000L, bell.atMillis)
+
+        // Multi-phase catch-up: the first round's bell is far in the past and
+        // must be droppable by the manager's lateness rule.
+        val engine2 = TimerEngine(
+            TimerSettings(
+                preparationTime = 0,
+                workTime = 10,
+                restTime = 5,
+                rounds = 2,
+                endBellEnabled = false
+            )
+        )
+        engine2.start(0L)
+        val caughtUp = engine2.tick(25_000L)
+        val staleBell = caughtUp.events.single { it.type == TimerEventType.END_BELL }
+        assertTrue(25_000L - staleBell.atMillis >
+            TimerEngine.cueLatenessLimitMillis(TimerEventType.END_BELL))
+    }
+
+    @Test
+    fun bellsTolerateMoreLatenessThanShortCues() {
+        assertEquals(
+            3_000L,
+            TimerEngine.cueLatenessLimitMillis(TimerEventType.START_BELL)
+        )
+        assertEquals(
+            3_000L,
+            TimerEngine.cueLatenessLimitMillis(TimerEventType.END_BELL)
+        )
+        assertEquals(
+            3_000L,
+            TimerEngine.cueLatenessLimitMillis(TimerEventType.END_SESSION)
+        )
+        assertEquals(
+            1_000L,
+            TimerEngine.cueLatenessLimitMillis(TimerEventType.CLAPPER)
+        )
+        assertEquals(
+            1_000L,
+            TimerEngine.cueLatenessLimitMillis(TimerEventType.THIRTY_SECONDS)
+        )
+    }
 }

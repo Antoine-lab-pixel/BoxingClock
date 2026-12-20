@@ -66,7 +66,12 @@ nécessaire.
 - L’émission n’est pas garantie à la milliseconde et dépend des permissions,
   du mode silencieux, de Ne pas déranger et de la charge système.
 - Le chrono est recalculé à partir des échéances monotones au retour. Les
-  alertes manquées ne sont pas rejouées en rafale.
+  alertes manquées ne sont pas rejouées en rafale : une cue dont le retard
+  dépasse la tolérance est supprimée, pas rejouée en retard. Les cloches
+  (début, fin de round, fin de session) tolèrent 3 secondes de retard afin
+  qu'une livraison imprécise en arrière-plan sonne quand même ; les rappels
+  courts (clapper, trente secondes) restent limités à 1 seconde. La même
+  règle s'applique sur Android et iOS.
 - Les sons CAF sont copiés dans `Library/Sounds` lorsque nécessaire ; le son
   système est utilisé en repli. Les frappes rapides et le rendu réel doivent
   être validés sur iPhone.

@@ -29,6 +29,12 @@ final class TimerNotificationScheduler: TimerAlertScheduling {
     private var generation = 0
     private let soundCopyLock = NSLock()
 
+    // Granted authorization never regresses within a process, so cache it and
+    // skip the redundant await on every window rebuild. A denial is not cached:
+    // the user can grant access later in Settings and the next refresh must
+    // pick that up.
+    private var cachedAuthorization: Bool?
+
     init(
         center: UNUserNotificationCenter = .current(),
         bundle: Bundle = .main,
@@ -62,13 +68,27 @@ final class TimerNotificationScheduler: TimerAlertScheduling {
         await removeAllSessionAlerts(generation: generation)
     }
 
+    private func cachedRequestAuthorization() async -> Bool {
+        generationLock.lock()
+        let cached = cachedAuthorization
+        generationLock.unlock()
+        if let cached { return cached }
+        let granted = await requestAuthorization()
+        if granted {
+            generationLock.lock()
+            cachedAuthorization = true
+            generationLock.unlock()
+        }
+        return granted
+    }
+
     func refresh(snapshot: TimerEngineSnapshot, nowMillis: Int64, isMuted: Bool) async {
         let generation = beginRefresh()
         guard isCurrent(generation) else { return }
         await removeAllSessionAlerts(generation: generation)
         guard isCurrent(generation) else { return }
         guard !isMuted, snapshot.state.isRunning else { return }
-        guard await requestAuthorization(), isCurrent(generation) else { return }
+        guard await cachedRequestAuthorization(), isCurrent(generation) else { return }
 
         // Simulate a copy so scheduling never mutates the live session.
         let engine = TimerEngine(settings: snapshot.settings)

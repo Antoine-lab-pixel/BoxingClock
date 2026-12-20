@@ -38,8 +38,10 @@ final class TimerSessionPersistence {
     }
 
     func load(nowMillis: Int64) -> StoredTimerSession? {
-        guard let data = defaults.data(forKey: key),
-              let stored = try? JSONDecoder().decode(StoredTimerSession.self, from: data) else {
+        guard let data = defaults.data(forKey: key) else { return nil }
+        guard let stored = try? JSONDecoder().decode(StoredTimerSession.self, from: data) else {
+            // A snapshot that cannot be parsed must not linger: drop it.
+            clear()
             return nil
         }
 
